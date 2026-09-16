@@ -7,6 +7,7 @@ import (
 	"time"
 	"weak"
 
+	"github.com/frostbyte73/core"
 	"github.com/go-gst/go-glib/glib"
 	"github.com/go-gst/go-gst/gst"
 	"github.com/go-gst/go-gst/gst/gstsdp"
@@ -51,6 +52,9 @@ type SipBin struct {
 	screenshareSending atomic.Bool
 
 	wg sync.WaitGroup
+
+	// closing stops the per-track loops once the bin shuts down.
+	closing core.Fuse
 }
 
 var (
@@ -408,6 +412,7 @@ func (e *SipBin) ChangeState(instance *gst.Element, transition gst.StateChange) 
 	}
 
 	if transition == gst.StateChangeReadyToNull {
+		e.closing.Break()
 		e.transaction.Close()
 		done := make(chan struct{})
 		go func() {
@@ -426,6 +431,7 @@ func (e *SipBin) ChangeState(instance *gst.Element, transition gst.StateChange) 
 }
 
 func (e *SipBin) Finalize(instance *glib.Object) {
+	e.closing.Break()
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	for _, track := range e.Tracks {

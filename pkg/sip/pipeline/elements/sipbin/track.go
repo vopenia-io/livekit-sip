@@ -361,7 +361,7 @@ func (t *SipTrack) keyframeDemanded(now time.Time) bool {
 	return !t.lastDemand.IsZero() && now.Sub(t.lastDemand) < keyframeDemandWindow
 }
 
-func (t *SipTrack) StartPeriodicKeyframe(self *gst.Bin, ssrc uint32) {
+func (t *SipTrack) StartPeriodicKeyframe(e *SipBin, self *gst.Bin, ssrc uint32) {
 	t.keyframeMu.Lock()
 	t.videoSSRC = ssrc
 	if t.keyframeStarted {
@@ -373,12 +373,15 @@ func (t *SipTrack) StartPeriodicKeyframe(self *gst.Bin, ssrc uint32) {
 	t.keyframeStop = stop
 	t.keyframeMu.Unlock()
 
+	closing := e.closing.Watch()
 	go func() {
 		ticker := time.NewTicker(keyframePeriod)
 		defer ticker.Stop()
 		for {
 			select {
 			case <-stop:
+				return
+			case <-closing:
 				return
 			case now := <-ticker.C:
 				t.keyframeMu.Lock()
@@ -413,12 +416,15 @@ func (t *SipTrack) StartLinkFeedback(e *SipBin, self *gst.Bin) {
 	t.linkFeedbackStop = stop
 	t.keyframeMu.Unlock()
 
+	closing := e.closing.Watch()
 	go func() {
 		ticker := time.NewTicker(time.Second)
 		defer ticker.Stop()
 		for {
 			select {
 			case <-stop:
+				return
+			case <-closing:
 				return
 			case <-ticker.C:
 				t.pushLinkFeedback(e, self)
