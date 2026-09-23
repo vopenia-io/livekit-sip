@@ -1195,6 +1195,7 @@ func (c *inboundCall) runMediaConn(tid traceid.ID, offerData []byte, mconf *sipM
 		MaxActiveParticipants: c.s.conf.MaxActiveParticipants,
 		AudioJitterMs:         c.s.conf.AudioJitterMs,
 		VideoJitterMs:         c.s.conf.VideoJitterMs,
+		AudioRED:              !c.s.conf.DisableAudioRED,
 		MaxAudioParticipants:  c.s.conf.MaxAudioParticipants,
 		Gst:                   c.s.conf.Gst,
 		PublishCodecs:         c.s.conf.PublishCodecs,

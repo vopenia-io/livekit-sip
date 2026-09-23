@@ -340,6 +340,7 @@ type MediaOptions struct {
 	MaxActiveParticipants int
 	AudioJitterMs         int
 	VideoJitterMs         int
+	AudioRED              bool
 	MaxAudioParticipants  int
 	Gst                   config.GstConfig
 	PublishCodecs         config.PublishCodecConfig

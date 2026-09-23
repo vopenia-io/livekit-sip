@@ -50,6 +50,7 @@ type config struct {
 	maxAudioParticipants         uint
 	audioJitter                  uint
 	videoJitter                  uint
+	audioRED                     bool
 	microphone                   bool
 	microphoneMimeType           string
 	camera                       bool
@@ -87,6 +88,7 @@ type LivekitBinTrackFunnel struct {
 	initialized bool
 	RtpFunnel   *gst.Element
 	RtcpFunnel  *gst.Element
+	RedDec      *gst.Element
 }
 
 type LivekitBinRtcp struct {
@@ -237,6 +239,7 @@ func (e *LivekitBin) InstanceInit(instance *glib.Object) {
 	e.config.maxActiveParticipants = 6
 	e.config.audioJitter = 80
 	e.config.videoJitter = 200
+	e.config.audioRED = true
 	e.config.microphoneMimeType = webrtc.MimeTypeOpus
 	e.config.cameraMimeType = webrtc.MimeTypeVP8
 	e.config.screenshareMimeType = webrtc.MimeTypeVP8

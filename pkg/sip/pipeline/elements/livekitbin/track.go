@@ -502,16 +502,27 @@ func (e *LivekitBin) linkPadSendRtp(self *gst.Bin, pub *LivekitBinPublication, k
 }
 
 func (e *LivekitBin) capsFromTrack(self *gst.Bin, track *webrtc.TrackRemote, publication *lksdk.RemoteTrackPublication, rp *lksdk.RemoteParticipant) (*gst.Caps, uint8) {
-	pt := track.PayloadType()
-	capsStr := fmt.Sprintf("application/x-rtp, media=%s, payload=%d", track.Kind().String(), pt)
+	codec := track.Codec()
+	pt := uint8(track.PayloadType())
 
-	_, enc, ok := strings.Cut(track.Codec().MimeType, "/")
+	_, enc, ok := strings.Cut(codec.MimeType, "/")
 	if !ok {
-		self.Log(CAT, gst.LevelWarning, fmt.Sprintf("Invalid codec mime type for track\ntrack=%s\ncodec=%s", track.ID(), track.Codec().MimeType))
-	} else {
+		self.Log(CAT, gst.LevelWarning, fmt.Sprintf("Invalid codec mime type for track\ntrack=%s\ncodec=%s", track.ID(), codec.MimeType))
+	}
+	if isRedMimeType(codec.MimeType) {
+		if primary, found := redPrimaryPayloadType(codec.SDPFmtpLine); found {
+			self.Log(CAT, gst.LevelInfo, fmt.Sprintf("RED track, registering the primary Opus payload type\ntrack=%s\nred_pt=%d\nprimary_pt=%d\nfmtp=%s", track.ID(), pt, primary, codec.SDPFmtpLine))
+			pt = primary
+			enc = "opus"
+		} else {
+			self.Log(CAT, gst.LevelWarning, fmt.Sprintf("RED track without a primary payload type in fmtp, keeping RED caps\ntrack=%s\nfmtp=%s", track.ID(), codec.SDPFmtpLine))
+		}
+	}
+
+	capsStr := fmt.Sprintf("application/x-rtp, media=%s, payload=%d", track.Kind().String(), pt)
+	if ok {
 		capsStr += fmt.Sprintf(", encoding-name=%s", strings.ToUpper(enc))
 	}
-	codec := track.Codec()
 
 	capsStr += fmt.Sprintf(", clock-rate=%d", codec.ClockRate)
 
@@ -521,7 +532,7 @@ func (e *LivekitBin) capsFromTrack(self *gst.Bin, track *webrtc.TrackRemote, pub
 
 	capsStr += ", rtcp-fb-nack-pli=(boolean)true, rtcp-fb-ccm-fir=(boolean)true"
 
-	return gst.NewCapsFromString(capsStr), uint8(pt)
+	return gst.NewCapsFromString(capsStr), pt
 }
 
 func (f *LivekitBinTrackFunnel) Init(e *LivekitBin, self *gst.Bin, kind livekit.TrackSource) error {
@@ -539,7 +550,16 @@ func (f *LivekitBinTrackFunnel) Init(e *LivekitBin, self *gst.Bin, kind livekit.
 		return fmt.Errorf("failed to create RTCP funnel element for track source %s: %w", kind.String(), err)
 	}
 
-	if err := self.AddMany(f.RtpFunnel, f.RtcpFunnel); err != nil {
+	elements := []*gst.Element{f.RtpFunnel, f.RtcpFunnel}
+	if e.audioRED && isAudioSource(kind) {
+		f.RedDec, err = newRedDecoder(kind)
+		if err != nil {
+			return fmt.Errorf("failed to create RED decoder for track source %s: %w", kind.String(), err)
+		}
+		elements = append(elements, f.RedDec)
+	}
+
+	if err := self.AddMany(elements...); err != nil {
 		return fmt.Errorf("failed to add funnel elements to bin for track source %s: %w", kind.String(), err)
 	}
 
@@ -547,7 +567,14 @@ func (f *LivekitBinTrackFunnel) Init(e *LivekitBin, self *gst.Bin, kind livekit.
 	if rtpPad == nil {
 		return fmt.Errorf("failed to get RTP bin request pad for track source %s: pad not found", kind.String())
 	}
-	if ret := f.RtpFunnel.GetStaticPad("src").Link(rtpPad); ret != gst.PadLinkOK {
+	rtpSrc := f.RtpFunnel.GetStaticPad("src")
+	if f.RedDec != nil {
+		if ret := rtpSrc.Link(f.RedDec.GetStaticPad("sink")); ret != gst.PadLinkOK {
+			return fmt.Errorf("failed to link RTP funnel to RED decoder for track source %s: link error: %v", kind.String(), ret)
+		}
+		rtpSrc = f.RedDec.GetStaticPad("src")
+	}
+	if ret := rtpSrc.Link(rtpPad); ret != gst.PadLinkOK {
 		return fmt.Errorf("failed to link RTP funnel to RTP bin for track source %s: link error: %v", kind.String(), ret)
 	}
 
@@ -564,6 +591,12 @@ func (f *LivekitBinTrackFunnel) Init(e *LivekitBin, self *gst.Bin, kind livekit.
 	}
 	if !f.RtcpFunnel.SyncStateWithParent() {
 		self.Log(CAT, gst.LevelWarning, fmt.Sprintf("Failed to sync state with parent for RTCP funnel of track source\nsource=%s\nerr=%v", kind.String(), err))
+	}
+	if f.RedDec != nil {
+		if !f.RedDec.SyncStateWithParent() {
+			self.Log(CAT, gst.LevelWarning, fmt.Sprintf("Failed to sync state with parent for RED decoder of track source\nsource=%s", kind.String()))
+		}
+		self.Log(CAT, gst.LevelInfo, fmt.Sprintf("RED decoder inserted before the RTP session\nsource=%s\nred_pt=%d", kind.String(), redPayloadType))
 	}
 
 	f.initialized = true
@@ -693,6 +726,11 @@ func (e *LivekitBin) SubscribeTrack(track *webrtc.TrackRemote, pub *lksdk.Remote
 	}
 
 	caps, pt := e.capsFromTrack(self, track, pub, rp)
+	if funnel.RedDec != nil && isRedMimeType(track.Codec().MimeType) {
+		if err := funnel.RedDec.SetProperty("pt", int(track.PayloadType())); err != nil {
+			self.Log(CAT, gst.LevelWarning, fmt.Sprintf("Failed to set RED decoder payload type\nsource=%s\npt=%d\nerr=%v", kind.String(), track.PayloadType(), err))
+		}
+	}
 
 	e.ptMu.Lock()
 	if existing, exist := e.PtMap[kind][pt]; exist && !existing.IsEqual(caps) {
@@ -870,6 +908,9 @@ func (e *LivekitBin) UnsubscribeTrack(track *webrtc.TrackRemote, pub *lksdk.Remo
 	}
 
 	e.logJitterbufferStats(self, uint(kind), uint(ssrc), "unsubscribe")
+	if funnel.RedDec != nil {
+		self.Log(CAT, gst.LevelInfo, fmt.Sprintf("RED decoder stats\nsource=%s\nevent=unsubscribe\nred_packets_received=%d", kind.String(), redReceived(funnel)))
+	}
 	if _, err := e.RtpBin.Emit("clear-ssrc", uint(kind), uint(ssrc)); err != nil {
 		self.Log(CAT, gst.LevelError, fmt.Sprintf("Error emitting pad removed signal\ntrack=%s\nerr=%v", track.ID(), err))
 		self.Error(fmt.Sprintf("Error emitting pad removed signal for track ID %s", track.ID()), err)

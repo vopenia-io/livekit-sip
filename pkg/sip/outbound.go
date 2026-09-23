@@ -165,6 +165,7 @@ func (c *Client) newCall(ctx context.Context, tid traceid.ID, conf *config.Confi
 		MaxActiveParticipants: c.conf.MaxActiveParticipants,
 		AudioJitterMs:         c.conf.AudioJitterMs,
 		VideoJitterMs:         c.conf.VideoJitterMs,
+		AudioRED:              !c.conf.DisableAudioRED,
 		MaxAudioParticipants:  c.conf.MaxAudioParticipants,
 		Gst:                   c.conf.Gst,
 		PublishCodecs:         c.conf.PublishCodecs,

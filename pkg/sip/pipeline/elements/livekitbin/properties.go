@@ -67,6 +67,13 @@ var properties = []*glib.ParamSpec{
 		6,
 		glib.ParameterReadable|glib.ParameterWritable,
 	),
+	glib.NewBoolParam(
+		"audio-red",
+		"Audio RED",
+		"Whether to negotiate RED redundancy for room audio tracks",
+		true,
+		glib.ParameterReadable|glib.ParameterWritable,
+	),
 	glib.NewUintParam(
 		"audio-jitter",
 		"Audio Jitter",
@@ -321,6 +328,8 @@ func (e *LivekitBin) SetProperty(instance *glib.Object, id uint, value *glib.Val
 			return
 		}
 		e.maxActiveParticipants = val
+	case "audio-red":
+		boolPropSetter(&e.audioRED)(self, param, value)
 	case "audio-jitter":
 		gv, err := value.GoValue()
 		if err != nil {
@@ -458,6 +467,8 @@ func (e *LivekitBin) GetProperty(instance *glib.Object, id uint) *glib.Value {
 			return nil
 		}
 		return value
+	case "audio-red":
+		return boolPropGetter(&e.audioRED)(self, param)
 	case "audio-jitter":
 		value, err := glib.GValue(e.audioJitter)
 		if err != nil {

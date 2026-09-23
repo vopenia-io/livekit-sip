@@ -119,6 +119,7 @@ func (o *MediaOrchestrator) init() error {
 		MaxActiveParticipants: o.opts.MaxActiveParticipants,
 		AudioJitterMs:         o.opts.AudioJitterMs,
 		VideoJitterMs:         o.opts.VideoJitterMs,
+		AudioRED:              o.opts.AudioRED,
 		MaxAudioParticipants:  o.opts.MaxAudioParticipants,
 		Gst:                   o.opts.Gst,
 		PublishCodecs:         o.opts.PublishCodecs,

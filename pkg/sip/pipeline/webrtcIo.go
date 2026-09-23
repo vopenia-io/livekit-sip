@@ -55,6 +55,7 @@ func (wio *WebrtcIo) Create() error {
 	if wio.pipeline.videoJitterMs > 0 {
 		props["video-jitter"] = uint(wio.pipeline.videoJitterMs)
 	}
+	props["audio-red"] = wio.pipeline.audioRED
 	if wio.pipeline.maxAudioParticipants > 0 {
 		props["max-audio-participants"] = uint(wio.pipeline.maxAudioParticipants)
 	}

@@ -172,6 +172,7 @@ type Config struct {
 	AudioJitterMs         int         `yaml:"audio_jitter_ms"`        // jitterbuffer latency (ms) of the audio RTP sessions
 	VideoJitterMs         int         `yaml:"video_jitter_ms"`        // jitterbuffer latency (ms) of the video RTP sessions
 	MaxAudioParticipants  int         `yaml:"max_audio_participants"` // microphone tracks kept enabled, the most recently active ones; -1 keeps them all
+	DisableAudioRED       bool        `yaml:"disable_audio_red"`      // receive room audio as plain Opus instead of RED redundancy
 
 	// Experimental, these option might go away without notice.
 	Experimental struct {

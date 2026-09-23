@@ -61,6 +61,7 @@ type Pipeline struct {
 	maxActiveParticipants int
 	audioJitterMs         int
 	videoJitterMs         int
+	audioRED              bool
 	latencyWarned         atomic.Bool
 	qosMu                 sync.Mutex
 	qosLast               map[string]time.Time
@@ -392,6 +393,7 @@ func New(ctx context.Context, log logger.Logger, sipOpt SipOpt, sipCallID string
 		maxActiveParticipants: sipOpt.MaxActiveParticipants,
 		audioJitterMs:         sipOpt.AudioJitterMs,
 		videoJitterMs:         sipOpt.VideoJitterMs,
+		audioRED:              sipOpt.AudioRED,
 		maxAudioParticipants:  sipOpt.MaxAudioParticipants,
 		sipCallID:             sipCallID,
 		dumpDot:               sipOpt.Gst.DumpDot,

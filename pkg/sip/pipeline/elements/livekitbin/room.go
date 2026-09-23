@@ -55,7 +55,7 @@ func (e *LivekitBin) OnConnectSignal(instance *gst.Element) {
 		return
 	}
 
-	codecs := lo.Map(append(AudioCodecMimeTypes, VideoCodecMimeTypes...), func(mimeType string, _ int) livekit.Codec {
+	codecs := lo.Map(append(audioCodecMimeTypes(e.audioRED), VideoCodecMimeTypes...), func(mimeType string, _ int) livekit.Codec {
 		return livekit.Codec{
 			Mime: mimeType,
 		}
